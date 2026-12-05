@@ -252,7 +252,20 @@ def build(ctx, kernel=None):
     ui_block = f'[ui]\ntheme = "{theme}"\n' if theme != 'default' else ''
     initrd = 'initrd = "Payloads/scratch-data.img"\n' if data else ''
     loader = '' if spec.get('loader', 'firmware') == 'firmware' else '[[driver]]\npath = "Payloads/DarwinBoot.efi"\n'
+    #
+    # [payload.android] adds a menu entry that hands control back to Android.
+    # The entry is an EFI application in the same firmware volume (BootAndroidApp,
+    # ported from mi8-dualboot-lab's Reboot2PayloadApp): it writes the misc BCB
+    # command and warm-resets, so the stock ABL loads boot_a once.
+    #
+    android = spec.get('android')
+    android_entry = ''
+    if android:
+        aguid = str(android.get('efi_fv_guid', '801a189c-e4a4-4195-85c2-64c5450a15ee'))
+        atitle = json.dumps(android.get('title', 'Android'))
+        android_entry = f'[[entry]]\nid = "android"\ntitle = {atitle}\ntype = "efi"\npath = "fv:{aguid}"\n'
     config = (f'version = 1\n[boot]\ntimeout = {spec.get("timeout", 3)}\ndefault = "xnu"\n{ui_block}[kits]\nautoload = false\n{loader}'
+              f'{android_entry}'
               f'[[entry]]\nid = "xnu"\ntitle = "{spec.get("title", "UniXNU")}"\ntype = "xnu"\npath = "Payloads/kernel.macho"\n{initrd}'
               f'args = "{line}"\n')
     install = spec.get('install')
